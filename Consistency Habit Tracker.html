@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Consistency Habit Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #f4f6fa;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-soft: #e2e8f0;
+      --w1: #4f6bed;
+      --w2: #8b5cf6;
+      --w3: #ec4899;
+      --w4: #06b6d4;
+      --w5: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      margin: 0;
+      padding: 12px;
+      padding-bottom: 56px;
+      overflow-x: hidden;
+    }
+
+    /* Conic-gradient donut ring using CSS custom properties set in JS */
+    .donut-ring {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: conic-gradient(var(--ring-color, #4f6bed) calc(var(--ring-pct, 0) * 1%), #e2e8f0 0);
+      transition: background 0.25s ease;
+    }
+
+    .donut-ring-hole {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background-color: var(--bg-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    /* Sticky left column for mobile horizontal grid scrolling */
+    .sticky-habit-col {
+      position: sticky;
+      left: 0;
+      background-color: var(--bg-card);
+      z-index: 10;
+      box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+    }
+
+    .sticky-habit-header {
+      position: sticky;
+      left: 0;
+      background-color: #f8fafc;
+      z-index: 20;
+      box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Custom scrollbar for horizontal tracks */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="max-w-3xl mx-auto w-full">
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-2 mb-3.5 flex-wrap">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Habit Tracker</h1>
+        <p class="text-xs text-slate-500 font-medium">Stay consistent. Tap daily check-ins to update analytics.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <select
+          id="monthSelect"
+          aria-label="Select Month"
+          class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        ></select>
+        <button
+          id="openHabitModalBtn"
+          type="button"
+          class="bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold shadow-xs transition cursor-pointer"
+        >
+          + Habit
+        </button>
+      </div>
+    </header>
+
+    <!-- Storage status banner (shown only if localStorage is unavailable) -->
+    <div
+      id="storageNotice"
+      class="hidden mb-3 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 text-xs text-amber-800 font-medium"
+    >
+      Browser storage is restricted in this view—progress works live for your current session.
+    </div>
+
+    <!-- Section 1: Monthly Consistency, Weekly Donuts & Daily Bar Chart -->
+    <section class="bg-white rounded-2xl p-4 mb-3.5 border border-slate-200/90 shadow-2xs">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Monthly Consistency</span>
+        <span id="completedCountLabel" class="text-xs font-bold text-slate-600">0 / 0 completed</span>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-2 gap-2.5 mb-3.5">
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/75">
+          <div id="overallPctValue" class="text-xl sm:text-2xl font-extrabold text-indigo-600">0.0%</div>
+          <div class="text-[11px] font-semibold text-slate-500 mt-0.5">Overall Progress</div>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/75">
+          <div id="perfectHabitsValue" class="text-xl sm:text-2xl font-extrabold text-emerald-600">0</div>
+          <div class="text-[11px] font-semibold text-slate-500 mt-0.5">100% Goal Habits</div>
+        </div>
+      </div>
+
+      <!-- Weekly Donut Rings (Week 1 to Week 5) -->
+      <div id="weeklyDonutsContainer" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1 mb-3.5"></div>
+
+      <!-- Daily Bar Chart across all days of the selected month -->
+      <div class="pt-2 border-t border-slate-100">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wide">Daily Completion Rate</span>
+          <span id="barChartPeakLabel" class="text-[11px] font-semibold text-slate-400">0%–100%</span>
+        </div>
+        <div
+          id="dailyBarsContainer"
+          class="flex items-end gap-1 h-24 pt-3 overflow-x-auto no-scrollbar"
+        ></div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive Daily Check-In Grid -->
+    <section class="bg-white rounded-2xl p-4 mb-3.5 border border-slate-200/90 shadow-2xs">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Daily Check-In Grid</span>
+        <span class="text-[11px] font-semibold text-slate-400">Tap box to check</span>
+      </div>
+
+      <!-- Week Tabs (Week 1..5 + Full Month) -->
+      <div id="weekTabsContainer" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-2"></div>
+
+      <!-- Responsive Grid Table -->
+      <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+        <table id="trackerGridTable" class="w-full border-collapse text-left"></table>
+      </div>
+    </section>
+
+    <!-- Section 3: Daily Progress & Longest Streak -->
+    <section class="bg-white rounded-2xl p-4 mb-3.5 border border-slate-200/90 shadow-2xs">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Daily Progress & Streaks</span>
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Best Streak</span>
+      </div>
+      <div id="dailyProgressContainer" class="divide-y divide-slate-100"></div>
+    </section>
+
+    <!-- Section 4: Top 10 Habits Leaderboard -->
+    <section class="bg-white rounded-2xl p-4 mb-3.5 border border-slate-200/90 shadow-2xs">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Top 10 Habits</span>
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Completion</span>
+      </div>
+      <div id="topHabitsContainer" class="divide-y divide-slate-100"></div>
+    </section>
+
+    <!-- Section 5: Weekly Checklist -->
+    <section class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <span id="weeklyChecklistTitle" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Week 1 Checklist</span>
+        <span id="weeklyChecklistPct" class="text-xs font-extrabold text-emerald-600">0%</span>
+      </div>
+
+      <div id="weeklyTasksContainer" class="divide-y divide-slate-100"></div>
+
+      <form id="addTaskForm" class="flex items-center gap-2 mt-3">
+        <input
+          id="newTaskInput"
+          type="text"
+          placeholder="Add a weekly task (e.g., Review notes)..."
+          class="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800 focus:bg-white"
+        />
+        <button
+          type="submit"
+          class="bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white rounded-xl px-4 py-2 text-sm font-semibold transition cursor-pointer shrink-0"
+        >
+          Add
+        </button>
+      </form>
+    </section>
+  </div>
+
+  <!-- Add Habit Modal -->
+  <div
+    id="habitModalBackdrop"
+    class="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px] hidden items-center justify-center p-4 z-50"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="habitModalTitle"
+  >
+    <div class="bg-white rounded-2xl p-5 w-full max-w-sm border border-slate-200 shadow-xl">
+      <h2 id="habitModalTitle" class="text-base font-extrabold text-slate-900 mb-3">Add New Daily Habit</h2>
+      <form id="newHabitForm" class="space-y-3">
+        <div>
+          <label for="habitNameInput" class="block text-xs font-bold text-slate-600 mb-1">Habit Name</label>
+          <input
+            id="habitNameInput"
+            type="text"
+            required
+            placeholder="e.g., 3 hrs Deep Study"
+            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+          />
+        </div>
+        <div>
+          <label for="habitGoalInput" class="block text-xs font-bold text-slate-600 mb-1">Monthly Target Days (1–31)</label>
+          <input
+            id="habitGoalInput"
+            type="number"
+            min="1"
+            max="31"
+            value="30"
+            required
+            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+          />
+        </div>
+        <p id="habitModalError" class="hidden text-xs font-semibold text-rose-600"></p>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button
+            id="cancelHabitModalBtn"
+            type="button"
+            class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold hover:bg-slate-800 cursor-pointer"
+          >
+            Save Habit
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Palette corresponding to Week 1 through Week 5
+      const WEEK_COLORS = ['#4f6bed', '#8b5cf6', '#ec4899', '#06b6d4', '#10b981'];
+      const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+      const MONTH_NAMES = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ];
+      const STORAGE_KEY = 'consistencyHabitTracker_v2';
+
+      // Default starter habits and state
+      function createDefaultState() {
+        return {
+          habits: [
+            { id: 'habit-1', name: 'Deep study session', goal: 30 },
+            { id: 'habit-2', name: 'Practice problems & revision', goal: 30 },
+            { id: 'habit-3', name: 'Read 10 pages of a book', goal: 25 },
+            { id: 'habit-4', name: 'Exercise for 30 minutes', goal: 25 },
+            { id: 'habit-5', name: 'Drink 8 glasses of water', goal: 30 },
+            { id: 'habit-6', name: '7+ hours of sleep', goal: 30 },
+            { id: 'habit-7', name: 'Digital sunset (30m before bed)', goal: 25 }
+          ],
+          checks: {},
+          tasks: {}
+        };
+      }
+
+      // Safe storage wrapper so restricted mobile contexts never throw unhandled errors
+      let memoryFallbackState = createDefaultState();
+      let storageAvailable = true;
+
+      function loadState() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            return createDefaultState();
+          }
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.habits)) {
+            return createDefaultState();
+          }
+          return {
+            habits: parsed.habits,
+            checks: parsed.checks && typeof parsed.checks === 'object' ? parsed.checks : {},
+            tasks: parsed.tasks && typeof parsed.tasks === 'object' ? parsed.tasks : {}
+          };
+        } catch (err) {
+          storageAvailable = false;
+          return memoryFallbackState;
+        }
+      }
+
+      function persistState(nextState) {
+        memoryFallbackState = nextState;
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+        } catch (err) {
+          storageAvailable = false;
+          const notice = document.getElementById('storageNotice');
+          if (notice) notice.classList.remove('hidden');
+        }
+      }
+
+      const now = new Date();
+      let currentYear = now.getFullYear();
+      let currentMonth = now.getMonth();
+      // selectedWeek: 0..4 for Week 1..5, or -1 for Full Month
+      let selectedWeek = Math.min(4, Math.floor((now.getDate() - 1) / 7));
+      let appState = loadState();
+
+      // DOM References
+      const monthSelectEl = document.getElementById('monthSelect');
+      const openHabitModalBtn = document.getElementById('openHabitModalBtn');
+      const cancelHabitModalBtn = document.getElementById('cancelHabitModalBtn');
+      const habitModalBackdrop = document.getElementById('habitModalBackdrop');
+      const newHabitForm = document.getElementById('newHabitForm');
+      const habitNameInput = document.getElementById('habitNameInput');
+      const habitGoalInput = document.getElementById('habitGoalInput');
+      const habitModalError = document.getElementById('habitModalError');
+
+      const overallPctValueEl = document.getElementById('overallPctValue');
+      const perfectHabitsValueEl = document.getElementById('perfectHabitsValue');
+      const completedCountLabelEl = document.getElementById('completedCountLabel');
+      const weeklyDonutsContainerEl = document.getElementById('weeklyDonutsContainer');
+      const dailyBarsContainerEl = document.getElementById('dailyBarsContainer');
+      const barChartPeakLabelEl = document.getElementById('barChartPeakLabel');
+
+      const weekTabsContainerEl = document.getElementById('weekTabsContainer');
+      const trackerGridTableEl = document.getElementById('trackerGridTable');
+
+      const dailyProgressContainerEl = document.getElementById('dailyProgressContainer');
+      const topHabitsContainerEl = document.getElementById('topHabitsContainer');
+
+      const weeklyChecklistTitleEl = document.getElementById('weeklyChecklistTitle');
+      const weeklyChecklistPctEl = document.getElementById('weeklyChecklistPct');
+      const weeklyTasksContainerEl = document.getElementById('weeklyTasksContainer');
+      const addTaskFormEl = document.getElementById('addTaskForm');
+      const newTaskInputEl = document.getElementById('newTaskInput');
+
+      function getDaysInMonth(year, month) {
+        return new Date(year, month + 1, 0).getDate();
+      }
+
+      function getMonthKey() {
+        return `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+      }
+
+      function getWeeksList(daysInMonth) {
+        const result = [];
+        for (let startDay = 1; startDay <= daysInMonth; startDay += 7) {
+          const endDay = Math.min(startDay + 6, daysInMonth);
+          const days = [];
+          for (let d = startDay; d <= endDay; d += 1) {
+            days.push(d);
+          }
+          result.push(days);
+        }
+        return result;
+      }
+
+      function computeLongestStreak(habitId, daysInMonth, monthKey) {
+        let best = 0;
+        let current = 0;
+        for (let day = 1; day <= daysInMonth; day += 1) {
+          const checkKey = `${monthKey}_${habitId}_${day}`;
+          if (appState.checks[checkKey]) {
+            current += 1;
+            if (current > best) {
+              best = current;
+            }
+          } else {
+            current = 0;
+          }
+        }
+        return best;
+      }
+
+      function initMonthSelector() {
+        monthSelectEl.innerHTML = '';
+        for (let m = 0; m < 12; m += 1) {
+          const option = document.createElement('option');
+          option.value = String(m);
+          option.textContent = `${MONTH_NAMES[m].slice(0, 3)} ${currentYear}`;
+          if (m === currentMonth) {
+            option.selected = true;
+          }
+          monthSelectEl.appendChild(option);
+        }
+
+        monthSelectEl.addEventListener('change', (event) => {
+          const nextMonth = Number.parseInt(event.target.value, 10);
+          if (!Number.isNaN(nextMonth)) {
+            currentMonth = nextMonth;
+            selectedWeek = 0;
+            renderAll();
+          }
+        });
+      }
+
+      function toggleHabitCheck(habitId, day) {
+        const key = `${getMonthKey()}_${habitId}_${day}`;
+        if (appState.checks[key]) {
+          delete appState.checks[key];
+        } else {
+          appState.checks[key] = true;
+        }
+        persistState(appState);
+        renderAll();
+      }
+
+      function addHabit(name, goal) {
+        const trimmedName = String(name || '').trim();
+        const parsedGoal = Number.parseInt(goal, 10);
+        const safeGoal = Number.isNaN(parsedGoal) ? 30 : Math.max(1, Math.min(31, parsedGoal));
+
+        if (!trimmedName) {
+          return false;
+        }
+
+        const newId = `habit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        appState.habits.push({
+          id: newId,
+          name: trimmedName,
+          goal: safeGoal
+        });
+        persistState(appState);
+        renderAll();
+        return true;
+      }
+
+      function removeHabit(habitId) {
+        appState.habits = appState.habits.filter((h) => h.id !== habitId);
+        // Clean up checks for removed habit
+        const prefix = `${getMonthKey()}_${habitId}_`;
+        Object.keys(appState.checks).forEach((k) => {
+          if (k.startsWith(prefix)) {
+            delete appState.checks[k];
+          }
+        });
+        persistState(appState);
+        renderAll();
+      }
+
+      function ensureWeeklyTasks(monthKey, weekIndex) {
+        const taskKey = `${monthKey}_w${weekIndex}`;
+        if (!Array.isArray(appState.tasks[taskKey])) {
+          appState.tasks[taskKey] = [
+            { text: 'Plan weekly study & habit priorities', done: false },
+            { text: 'Review backlog & weak areas', done: false },
+            { text: 'Declutter workspace & notes', done: false }
+          ];
+        }
+        return appState.tasks[taskKey];
+      }
+
+      function toggleWeeklyTask(weekIndex, taskIndex) {
+        const taskKey = `${getMonthKey()}_w${weekIndex}`;
+        const list = ensureWeeklyTasks(getMonthKey(), weekIndex);
+        if (list[taskIndex]) {
+          list[taskIndex].done = !list[taskIndex].done;
+          appState.tasks[taskKey] = list;
+          persistState(appState);
+          renderAll();
+        }
+      }
+
+      function deleteWeeklyTask(weekIndex, taskIndex) {
+        const taskKey = `${getMonthKey()}_w${weekIndex}`;
+        const list = ensureWeeklyTasks(getMonthKey(), weekIndex);
+        if (list[taskIndex]) {
+          list.splice(taskIndex, 1);
+          appState.tasks[taskKey] = list;
+          persistState(appState);
+          renderAll();
+        }
+      }
+
+      function addWeeklyTask(text) {
+        const cleaned = String(text || '').trim();
+        if (!cleaned) return;
+        const activeWeek = selectedWeek === -1 ? 0 : selectedWeek;
+        const taskKey = `${getMonthKey()}_w${activeWeek}`;
+        const list = ensureWeeklyTasks(getMonthKey(), activeWeek);
+        list.push({ text: cleaned, done: false });
+        appState.tasks[taskKey] = list;
+        persistState(appState);
+        renderAll();
+      }
+
+      function renderSummaryAndCharts(daysInMonth, weeks, monthKey) {
+        const totalHabits = appState.habits.length;
+        let totalCompleted = 0;
+        let totalTarget = 0;
+        let perfectHabits = 0;
+
+        appState.habits.forEach((habit) => {
+          let completedForHabit = 0;
+          for (let d = 1; d <= daysInMonth; d += 1) {
+            if (appState.checks[`${monthKey}_${habit.id}_${d}`]) {
+              completedForHabit += 1;
+            }
+          }
+          totalCompleted += completedForHabit;
+          const effectiveGoal = Math.min(habit.goal, daysInMonth);
+          totalTarget += effectiveGoal;
+          if (effectiveGoal > 0 && completedForHabit >= effectiveGoal) {
+            perfectHabits += 1;
+          }
+        });
+
+        const overallPct = totalTarget > 0 ? ((totalCompleted / totalTarget) * 100).toFixed(1) : '0.0';
+        overallPctValueEl.textContent = `${overallPct}%`;
+        perfectHabitsValueEl.textContent = String(perfectHabits);
+        completedCountLabelEl.textContent = `${totalCompleted} / ${totalTarget} completed`;
+
+        // Weekly Donut Rings
+        weeklyDonutsContainerEl.innerHTML = '';
+        weeks.forEach((weekDays, wIdx) => {
+          let weekChecked = 0;
+          const weekPossible = weekDays.length * totalHabits;
+          weekDays.forEach((d) => {
+            appState.habits.forEach((habit) => {
+              if (appState.checks[`${monthKey}_${habit.id}_${d}`]) {
+                weekChecked += 1;
+              }
+            });
+          });
+
+          const pctNum = weekPossible > 0 ? (weekChecked / weekPossible) * 100 : 0;
+          const pctLabel = pctNum.toFixed(1);
+          const color = WEEK_COLORS[wIdx % WEEK_COLORS.length];
+          const isSelected = selectedWeek === wIdx;
+
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `flex-1 min-w-[92px] rounded-xl p-2.5 text-center border transition cursor-pointer ${
+            isSelected
+              ? 'bg-white border-slate-800 shadow-2xs'
+              : 'bg-slate-50 border-slate-200/80 hover:bg-white'
+          }`;
+          card.addEventListener('click', () => {
+            selectedWeek = wIdx;
+            renderAll();
+          });
+
+          const title = document.createElement('div');
+          title.className = 'text-[11px] font-bold text-slate-600 mb-1.5';
+          title.textContent = `Week ${wIdx + 1}`;
+
+          const ringOuter = document.createElement('div');
+          ringOuter.className = 'donut-ring mx-auto';
+          ringOuter.style.setProperty('--ring-color', color);
+          ringOuter.style.setProperty('--ring-pct', String(pctNum));
+
+          const ringInner = document.createElement('div');
+          ringInner.className = 'donut-ring-hole';
+          ringInner.textContent = `${pctLabel}%`;
+
+          ringOuter.appendChild(ringInner);
+          card.appendChild(title);
+          card.appendChild(ringOuter);
+          weeklyDonutsContainerEl.appendChild(card);
+        });
+
+        // Daily Bar Chart
+        dailyBarsContainerEl.innerHTML = '';
+        let maxDayPct = 0;
+        for (let day = 1; day <= daysInMonth; day += 1) {
+          let dayDone = 0;
+          appState.habits.forEach((habit) => {
+            if (appState.checks[`${monthKey}_${habit.id}_${day}`]) {
+              dayDone += 1;
+            }
+          });
+          const dayPct = totalHabits > 0 ? Math.round((dayDone / totalHabits) * 100) : 0;
+          if (dayPct > maxDayPct) maxDayPct = dayPct;
+
+          const wIdx = Math.floor((day - 1) / 7);
+          const color = WEEK_COLORS[wIdx % WEEK_COLORS.length];
+
+          const col = document.createElement('div');
+          col.className = 'flex-1 min-w-[14px] h-full flex flex-col items-center justify-end';
+
+          const bar = document.createElement('div');
+          bar.className = 'w-full rounded-t-sm transition-all duration-200';
+          bar.style.height = `${Math.max(dayPct, 5)}%`;
+          bar.style.backgroundColor = color;
+          bar.style.opacity = dayPct === 0 ? '0.2' : '1';
+          bar.title = `Day ${day}: ${dayPct}%`;
+
+          const dayLabel = document.createElement('span');
+          dayLabel.className = 'text-[10px] font-semibold text-slate-400 mt-1 leading-none';
+          dayLabel.textContent = String(day);
+
+          col.appendChild(bar);
+          col.appendChild(dayLabel);
+          dailyBarsContainerEl.appendChild(col);
+        }
+        barChartPeakLabelEl.textContent = `Peak: ${maxDayPct}%`;
+      }
+
+      function renderGrid(daysInMonth, weeks, monthKey) {
+        weekTabsContainerEl.innerHTML = '';
+
+        weeks.forEach((_, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const active = selectedWeek === idx;
+          btn.className = `px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+            active
+              ? 'bg-slate-900 text-white'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+          }`;
+          btn.textContent = `Week ${idx + 1}`;
+          btn.addEventListener('click', () => {
+            selectedWeek = idx;
+            renderAll();
+          });
+          weekTabsContainerEl.appendChild(btn);
+        });
+
+        const fullMonthBtn = document.createElement('button');
+        fullMonthBtn.type = 'button';
+        const isFullMonth = selectedWeek === -1;
+        fullMonthBtn.className = `px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+          isFullMonth
+            ? 'bg-slate-900 text-white'
+            : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+        }`;
+        fullMonthBtn.textContent = 'Full Month';
+        fullMonthBtn.addEventListener('click', () => {
+          selectedWeek = -1;
+          renderAll();
+        });
+        weekTabsContainerEl.appendChild(fullMonthBtn);
+
+        const visibleDays =
+          selectedWeek === -1
+            ? Array.from({ length: daysInMonth }, (_, i) => i + 1)
+            : weeks[selectedWeek] || weeks[0];
+
+        trackerGridTableEl.innerHTML = '';
+
+        if (appState.habits.length === 0) {
+          const emptyMsg = document.createElement('div');
+          emptyMsg.className = 'p-6 text-center text-xs font-semibold text-slate-500';
+          emptyMsg.textContent = 'No habits yet. Tap "+ Habit" at the top to add your first habit.';
+          trackerGridTableEl.appendChild(emptyMsg);
+          return;
+        }
+
+        // Table Header
+        const thead = document.createElement('thead');
+        const headRow = document.createElement('tr');
+        headRow.className = 'bg-slate-50 border-b border-slate-200';
+
+        const habitTh = document.createElement('th');
+        habitTh.className = 'sticky-habit-header px-3 py-2 text-[11px] font-extrabold text-slate-500 uppercase tracking-wide min-w-[146px]';
+        habitTh.textContent = 'Daily Habit';
+        headRow.appendChild(habitTh);
+
+        visibleDays.forEach((day) => {
+          const th = document.createElement('th');
+          const dow = DAY_LETTERS[new Date(currentYear, currentMonth, day).getDay()];
+          th.className = 'px-1.5 py-1.5 text-center text-[10px] font-bold text-slate-500 min-w-[34px]';
+          th.innerHTML = `<div class="text-slate-400">${dow}</div><div class="text-xs font-extrabold text-slate-700">${day}</div>`;
+          headRow.appendChild(th);
+        });
+
+        thead.appendChild(headRow);
+        trackerGridTableEl.appendChild(thead);
+
+        // Table Body
+        const tbody = document.createElement('tbody');
+        tbody.className = 'divide-y divide-slate-100';
+
+        appState.habits.forEach((habit) => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50/50';
+
+          const nameTd = document.createElement('td');
+          nameTd.className = 'sticky-habit-col px-3 py-2 text-xs font-semibold text-slate-800';
+
+          const nameFlex = document.createElement('div');
+          nameFlex.className = 'flex items-center justify-between gap-1.5';
+
+          const labelSpan = document.createElement('span');
+          labelSpan.className = 'truncate max-w-[115px]';
+          labelSpan.textContent = habit.name;
+          labelSpan.title = habit.name;
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'text-slate-300 hover:text-rose-500 font-bold text-sm leading-none px-1 py-0.5 cursor-pointer';
+          delBtn.setAttribute('aria-label', `Delete ${habit.name}`);
+          delBtn.textContent = '×';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            removeHabit(habit.id);
+          });
+
+          nameFlex.appendChild(labelSpan);
+          nameFlex.appendChild(delBtn);
+          nameTd.appendChild(nameFlex);
+          tr.appendChild(nameTd);
+
+          visibleDays.forEach((day) => {
+            const cellTd = document.createElement('td');
+            cellTd.className = 'px-1 py-2 text-center';
+
+            const isChecked = Boolean(appState.checks[`${monthKey}_${habit.id}_${day}`]);
+            const wIdx = Math.floor((day - 1) / 7);
+            const weekColor = WEEK_COLORS[wIdx % WEEK_COLORS.length];
+
+            const boxBtn = document.createElement('button');
+            boxBtn.type = 'button';
+            boxBtn.setAttribute('aria-pressed', String(isChecked));
+            boxBtn.setAttribute('aria-label', `${habit.name}, Day ${day}`);
+            boxBtn.className =
+              'w-6 h-6 rounded-md inline-flex items-center justify-center text-xs font-extrabold transition active:scale-90 cursor-pointer';
+
+            if (isChecked) {
+              boxBtn.style.backgroundColor = weekColor;
+              boxBtn.style.color = '#ffffff';
+              boxBtn.style.border = `2px solid ${weekColor}`;
+              boxBtn.textContent = '✓';
+            } else {
+              boxBtn.style.backgroundColor = '#ffffff';
+              boxBtn.style.color = 'transparent';
+              boxBtn.style.border = '2px solid #cbd5e1';
+              boxBtn.textContent = '';
+            }
+
+            boxBtn.addEventListener('click', () => {
+              toggleHabitCheck(habit.id, day);
+            });
+
+            cellTd.appendChild(boxBtn);
+            tr.appendChild(cellTd);
+          });
+
+          tbody.appendChild(tr);
+        });
+
+        trackerGridTableEl.appendChild(tbody);
+      }
+
+      function renderProgressAndLeaderboard(daysInMonth, monthKey) {
+        dailyProgressContainerEl.innerHTML = '';
+        topHabitsContainerEl.innerHTML = '';
+
+        if (appState.habits.length === 0) {
+          const msg = '<div class="py-4 text-center text-xs text-slate-400 font-medium">Add habits to view progress and streaks.</div>';
+          dailyProgressContainerEl.innerHTML = msg;
+          topHabitsContainerEl.innerHTML = msg;
+          return;
+        }
+
+        const stats = appState.habits.map((habit, idx) => {
+          let count = 0;
+          for (let d = 1; d <= daysInMonth; d += 1) {
+            if (appState.checks[`${monthKey}_${habit.id}_${d}`]) {
+              count += 1;
+            }
+          }
+          const target = Math.min(habit.goal, daysInMonth);
+          const pct = target > 0 ? Math.min(100, Math.round((count / target) * 100)) : 0;
+          const streak = computeLongestStreak(habit.id, daysInMonth, monthKey);
+          return {
+            id: habit.id,
+            name: habit.name,
+            count,
+            target,
+            pct,
+            streak,
+            color: WEEK_COLORS[idx % WEEK_COLORS.length]
+          };
+        });
+
+        stats.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'py-2.5 flex items-center gap-2 text-xs';
+
+          const nameDiv = document.createElement('div');
+          nameDiv.className = 'w-28 sm:w-40 font-semibold text-slate-800 truncate shrink-0';
+          nameDiv.textContent = item.name;
+          nameDiv.title = item.name;
+
+          const pctSpan = document.createElement('span');
+          pctSpan.className = 'w-9 text-right font-bold text-slate-600 shrink-0';
+          pctSpan.textContent = `${item.pct}%`;
+
+          const barTrack = document.createElement('div');
+          barTrack.className = 'flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden min-w-[44px]';
+
+          const barFill = document.createElement('div');
+          barFill.className = 'h-full rounded-full transition-all duration-200';
+          barFill.style.width = `${item.pct}%`;
+          barFill.style.backgroundColor = item.color;
+          barTrack.appendChild(barFill);
+
+          const countSpan = document.createElement('span');
+          countSpan.className = 'w-11 text-right text-[11px] font-semibold text-slate-400 shrink-0';
+          countSpan.textContent = `${item.count}/${item.target}`;
+
+          const streakBadge = document.createElement('span');
+          streakBadge.className =
+            'px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/70 text-[11px] font-extrabold shrink-0';
+          streakBadge.textContent = `${item.streak}d`;
+
+          row.appendChild(nameDiv);
+          row.appendChild(pctSpan);
+          row.appendChild(barTrack);
+          row.appendChild(countSpan);
+          row.appendChild(streakBadge);
+          dailyProgressContainerEl.appendChild(row);
+        });
+
+        // Top 10 Leaderboard sorted by completion percentage then count
+        const ranked = [...stats]
+          .sort((a, b) => b.pct - a.pct || b.count - a.count)
+          .slice(0, 10);
+
+        ranked.forEach((item, index) => {
+          const row = document.createElement('div');
+          row.className = 'py-2 flex items-center justify-between gap-2 text-xs';
+
+          const leftGroup = document.createElement('div');
+          leftGroup.className = 'flex items-center gap-2.5 min-w-0';
+
+          const rankBadge = document.createElement('span');
+          rankBadge.className = `w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
+            index === 0
+              ? 'bg-amber-100 text-amber-800'
+              : index === 1
+              ? 'bg-slate-200 text-slate-700'
+              : index === 2
+              ? 'bg-orange-100 text-orange-800'
+              : 'bg-slate-100 text-slate-500'
+          }`;
+          rankBadge.textContent = String(index + 1);
+
+          const titleSpan = document.createElement('span');
+          titleSpan.className = 'font-semibold text-slate-800 truncate';
+          titleSpan.textContent = item.name;
+
+          leftGroup.appendChild(rankBadge);
+          leftGroup.appendChild(titleSpan);
+
+          const scoreSpan = document.createElement('span');
+          scoreSpan.className = 'font-extrabold text-indigo-600 shrink-0';
+          scoreSpan.textContent = `${item.pct}%`;
+
+          row.appendChild(leftGroup);
+          row.appendChild(scoreSpan);
+          topHabitsContainerEl.appendChild(row);
+        });
+      }
+
+      function renderWeeklyChecklist(monthKey) {
+        const activeWeek = selectedWeek === -1 ? 0 : selectedWeek;
+        const tasks = ensureWeeklyTasks(monthKey, activeWeek);
+        const doneCount = tasks.filter((t) => t.done).length;
+        const pct = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
+
+        weeklyChecklistTitleEl.textContent = `Week ${activeWeek + 1} Checklist`;
+        weeklyChecklistPctEl.textContent = `${pct}%`;
+
+        weeklyTasksContainerEl.innerHTML = '';
+
+        if (tasks.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'py-3 text-xs text-slate-400 font-medium';
+          empty.textContent = 'No tasks for this week yet.';
+          weeklyTasksContainerEl.appendChild(empty);
+          return;
+        }
+
+        tasks.forEach((task, idx) => {
+          const row = document.createElement('div');
+          row.className = 'py-2.5 flex items-center justify-between gap-2.5 text-sm';
+
+          const toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.className = 'flex items-center gap-2.5 text-left flex-1 min-w-0 cursor-pointer';
+          toggleBtn.addEventListener('click', () => toggleWeeklyTask(activeWeek, idx));
+
+          const checkBox = document.createElement('span');
+          checkBox.className = `w-5 h-5 rounded-md inline-flex items-center justify-center text-xs font-extrabold shrink-0 transition ${
+            task.done
+              ? 'bg-emerald-500 text-white border border-emerald-500'
+              : 'bg-white text-transparent border-2 border-slate-300'
+          }`;
+          checkBox.textContent = '✓';
+
+          const textSpan = document.createElement('span');
+          textSpan.className = `truncate ${
+            task.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'
+          }`;
+          textSpan.textContent = task.text;
+
+          toggleBtn.appendChild(checkBox);
+          toggleBtn.appendChild(textSpan);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'text-slate-300 hover:text-rose-500 font-bold text-base px-1.5 py-0.5 cursor-pointer';
+          delBtn.setAttribute('aria-label', 'Delete task');
+          delBtn.textContent = '×';
+          delBtn.addEventListener('click', () => deleteWeeklyTask(activeWeek, idx));
+
+          row.appendChild(toggleBtn);
+          row.appendChild(delBtn);
+          weeklyTasksContainerEl.appendChild(row);
+        });
+      }
+
+      function renderAll() {
+        try {
+          const daysInMonth = getDaysInMonth(currentYear, currentMonth);
+          const weeks = getWeeksList(daysInMonth);
+          if (selectedWeek >= weeks.length) {
+            selectedWeek = 0;
+          }
+          const monthKey = getMonthKey();
+
+          renderSummaryAndCharts(daysInMonth, weeks, monthKey);
+          renderGrid(daysInMonth, weeks, monthKey);
+          renderProgressAndLeaderboard(daysInMonth, monthKey);
+          renderWeeklyChecklist(monthKey);
+        } catch (err) {
+          console.error('Failed to render tracker:', err);
+        }
+      }
+
+      // Modal Controls
+      function openHabitModal() {
+        habitModalError.classList.add('hidden');
+        habitModalError.textContent = '';
+        habitNameInput.value = '';
+        habitGoalInput.value = '30';
+        habitModalBackdrop.classList.remove('hidden');
+        habitModalBackdrop.classList.add('flex');
+        window.setTimeout(() => habitNameInput.focus(), 40);
+      }
+
+      function closeHabitModal() {
+        habitModalBackdrop.classList.add('hidden');
+        habitModalBackdrop.classList.remove('flex');
+      }
+
+      openHabitModalBtn.addEventListener('click', openHabitModal);
+      cancelHabitModalBtn.addEventListener('click', closeHabitModal);
+
+      habitModalBackdrop.addEventListener('click', (event) => {
+        if (event.target === habitModalBackdrop) {
+          closeHabitModal();
+        }
+      });
+
+      newHabitForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const added = addHabit(habitNameInput.value, habitGoalInput.value);
+        if (!added) {
+          habitModalError.textContent = 'Please enter a valid habit name.';
+          habitModalError.classList.remove('hidden');
+          return;
+        }
+        closeHabitModal();
+      });
+
+      addTaskFormEl.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (!newTaskInputEl.value.trim()) return;
+        addWeeklyTask(newTaskInputEl.value);
+        newTaskInputEl.value = '';
+      });
+
+      // Boot application
+      initMonthSelector();
+      if (!storageAvailable) {
+        const notice = document.getElementById('storageNotice');
+        if (notice) notice.classList.remove('hidden');
+      }
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
